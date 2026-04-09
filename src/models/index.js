@@ -8,6 +8,7 @@ let User,
 
 const connect = async () => {
   const Sequelize = require('sequelize')
+  const storagePath = process.env.VERCEL ? '/tmp/database.sqlite' : './db/database.sqlite'
   const sequelize = new Sequelize('database', null, null, {
     dialect: 'sqlite',
     operatorsAliases: Sequelize.Op,
@@ -17,7 +18,8 @@ const connect = async () => {
       acquire: 30000,
       idle: 10000
     },
-    storage: './db/database.sqlite'
+    storage: storagePath,
+    logging: process.env.VERCEL ? false : console.log
   })
 
   await sequelize

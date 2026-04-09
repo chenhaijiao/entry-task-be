@@ -4,14 +4,17 @@ const fs = require('fs')
 const yaml = require('js-yaml')
 const serveStatic = require('serve-static')
 const path = require('path')
-const fastify = require('fastify')({ logger: true })
 
 const { getModels, initModels } = require('./models/index')
 const router = require('./router/index')
-const startServer = () => {
-  const config = yaml.safeLoad(fs.readFileSync('./config.yml'))
 
-  // Parse token
+global._pangolier = {
+  getModels: getModels,
+  token: require('./helper/token'),
+  utils: require('./helper/utils')
+}
+
+const setupApp = (fastify) => {
   fastify.use('/', (req, res, next) => {
     const token = req.headers['x-blackcat-token']
     const uid = _pangolier.token.getUid(token)
@@ -20,7 +23,6 @@ const startServer = () => {
     next()
   })
 
-  // Allow Cross Origin
   fastify.use('/', (req, res, next) => {
     const origin = req.headers['origin']
     res.setHeader('Access-Control-Allow-Origin', origin || '*')
@@ -31,25 +33,43 @@ const startServer = () => {
     next()
   })
 
-  // For test
-  fastify.use('/test', serveStatic(path.join(__dirname, '/test')))
-
   fastify.register(router, { prefix: '/api/v1' })
 
-  fastify.listen(config.port, '0.0.0.0', err => {
-    if (err) {
-      console.log('err', err)
-      fastify.log.error(err)
-      process.exit(1)
-    }
+  return fastify
+}
+
+let appPromise = null
+
+const getApp = () => {
+  if (appPromise) return appPromise
+  appPromise = initModels().then(() => {
+    const fastify = require('fastify')({ logger: true })
+    setupApp(fastify)
+    return new Promise((resolve, reject) => {
+      fastify.ready(err => {
+        if (err) reject(err)
+        else resolve(fastify)
+      })
+    })
+  })
+  return appPromise
+}
+
+if (require.main === module) {
+  const fastify = require('fastify')({ logger: true })
+  setupApp(fastify)
+  fastify.use('/test', serveStatic(path.join(__dirname, '/test')))
+
+  initModels().then(() => {
+    const config = yaml.safeLoad(fs.readFileSync(path.join(__dirname, '..', 'config.yml')))
+    fastify.listen(config.port, '0.0.0.0', err => {
+      if (err) {
+        console.log('err', err)
+        fastify.log.error(err)
+        process.exit(1)
+      }
+    })
   })
 }
 
-global._pangolier = {
-  getModels: getModels,
-  token: require('./helper/token'),
-  utils: require('./helper/utils')
-}
-
-initModels()
-  .then(startServer)
+module.exports = { getApp }

@@ -2,10 +2,13 @@
   "name": "entry_task_server",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/app.js",
   "scripts": {
-    "start": "rm db/database.sqlite; node src/app.js",
+    "start": "rm -f db/database.sqlite; node src/app.js",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "engines": {
+    "node": "20.x"
   },
   "repository": {
     "type": "git",
